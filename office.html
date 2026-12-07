@@ -3,14 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Virtual Office - Cartoon Cat Workers</title>
+<title>Virtual Office - Cat Workers</title>
 <style>
-  html,body{margin:0;height:100%;background:#1a1b26;overflow:hidden;font-family:system-ui,sans-serif}
-  #stage{display:block;margin:0 auto;background:#1a1b26}
-  #hud{position:fixed;top:12px;left:12px;color:#c0caf5;font-size:13px;line-height:1.7;
-       background:rgba(26,27,38,.82);padding:11px 15px;border-radius:12px;border:1px solid #2a2e44}
-  #hud b{color:#7aa2f7}
-  .tag{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;vertical-align:middle;border:1px solid rgba(255,255,255,.2)}
+  html,body{margin:0;height:100%;background:#0e1424;overflow:hidden;font-family:system-ui,sans-serif}
+  #stage{display:block;margin:0 auto}
+  #hud{position:fixed;top:12px;left:12px;color:#2b2f45;font-size:13px;line-height:1.7;
+       background:rgba(255,252,245,.9);padding:11px 15px;border-radius:14px;
+       box-shadow:0 6px 20px rgba(0,0,0,.25)}
+  #hud b{color:#e58a2a}
+  .tag{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;
+       vertical-align:middle;border:1px solid rgba(0,0,0,.15)}
 </style>
 </head>
 <body>
@@ -34,18 +36,52 @@ function shade(hex, amt){
   r=Math.max(0,Math.min(255,r)); g=Math.max(0,Math.min(255,g)); b=Math.max(0,Math.min(255,b));
   return '#'+(r<<16|g<<8|b).toString(16).padStart(6,'0');
 }
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
 
 // ============================================================
-//  ISOMETRIC WORLD
+//  BACKGROUND — taman luar lembut (soft) di belakang kantor
 // ============================================================
-const TILE_W = 76, TILE_H = 38;
+function drawBackground(){
+  // gradasi langit/latar
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#1a2a46'); g.addColorStop(1,'#101a30');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  // "rumput" halus di sekeliling kantor
+  ctx.fillStyle='#2f5d3a';
+  ctx.beginPath(); ctx.ellipse(W/2, H/2+40, W*0.6, H*0.5, 0,0,7); ctx.fill();
+  ctx.fillStyle='#366a42';
+  ctx.beginPath(); ctx.ellipse(W/2, H/2+50, W*0.52, H*0.42, 0,0,7); ctx.fill();
+  // beberapa pohon bulat lembut
+  drawTree(W*0.18,H*0.30,34); drawTree(W*0.84,H*0.26,40);
+  drawTree(W*0.12,H*0.62,28); drawTree(W*0.9,H*0.66,30);
+}
+function drawTree(x,y,r){
+  ctx.fillStyle='rgba(0,0,0,.18)';
+  ctx.beginPath(); ctx.ellipse(x,y+r*0.9,r*0.8,r*0.3,0,0,7); ctx.fill();
+  ctx.fillStyle='#7a5433'; ctx.fillRect(x-4,y,8,r*0.8);
+  ctx.fillStyle='#4f9e5a'; ctx.beginPath(); ctx.arc(x,y-4,r,0,7); ctx.fill();
+  ctx.fillStyle='#5fb46a'; ctx.beginPath(); ctx.arc(x-r*0.4,y-r*0.3,r*0.6,0,7); ctx.fill();
+  ctx.fillStyle='#6cc077'; ctx.beginPath(); ctx.arc(x+r*0.3,y-r*0.5,r*0.5,0,7); ctx.fill();
+}
+
+// ============================================================
+//  ISOMETRIC WORLD (soft, warm)
+// ============================================================
+const TILE_W = 78, TILE_H = 39;
 const COLS = 9, ROWS = 7;
 function originX(){ return W/2; }
-function originY(){ return H/2 - (ROWS*TILE_H)/2 + 30; }
+function originY(){ return H/2 - (ROWS*TILE_H)/2 + 24; }
 function iso(gx, gy){
   return { x: originX() + (gx-gy)*(TILE_W/2), y: originY() + (gx+gy)*(TILE_H/2) };
 }
 
+// lantai kayu hangat + papan
+const WOOD_A = '#e7c290', WOOD_B = '#dfb67f';
 function drawFloor(){
   for(let gy=0; gy<ROWS; gy++) for(let gx=0; gx<COLS; gx++){
     const p = iso(gx,gy);
@@ -55,13 +91,31 @@ function drawFloor(){
     ctx.lineTo(p.x, p.y+TILE_H);
     ctx.lineTo(p.x-TILE_W/2, p.y+TILE_H/2);
     ctx.closePath();
-    ctx.fillStyle = (gx+gy)%2===0 ? '#2e3350' : '#272b44'; ctx.fill();
-    ctx.strokeStyle = '#363b5e'; ctx.lineWidth=1; ctx.stroke();
+    ctx.fillStyle = (gx+gy)%2===0 ? WOOD_A : WOOD_B; ctx.fill();
+    ctx.strokeStyle='rgba(150,110,60,.35)'; ctx.lineWidth=1; ctx.stroke();
   }
 }
 
+// karpet warna di bawah tiap meja
+function drawRug(gx, gy, color){
+  const cells=[[gx-1,gy],[gx,gy],[gx+1,gy],[gx-1,gy+1],[gx,gy+1],[gx+1,gy+1]];
+  ctx.save();
+  cells.forEach(c=>{
+    const p=iso(c[0],c[1]);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x+TILE_W/2, p.y+TILE_H/2);
+    ctx.lineTo(p.x, p.y+TILE_H);
+    ctx.lineTo(p.x-TILE_W/2, p.y+TILE_H/2);
+    ctx.closePath();
+    ctx.fillStyle=color; ctx.fill();
+  });
+  ctx.restore();
+}
+
+// dinding krem lembut dgn skirting
 function drawWalls(){
-  const wH = 78;
+  const wH = 82;
   for(let gx=0; gx<COLS; gx++){
     const p = iso(gx,0);
     ctx.beginPath();
@@ -69,8 +123,16 @@ function drawWalls(){
     ctx.lineTo(p.x, p.y-wH);
     ctx.lineTo(p.x, p.y);
     ctx.lineTo(p.x-TILE_W/2, p.y+TILE_H/2);
-    ctx.closePath(); ctx.fillStyle='#20233a'; ctx.fill();
-    ctx.strokeStyle='#2a2e48'; ctx.stroke();
+    ctx.closePath(); ctx.fillStyle='#f3ead6'; ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,.05)'; ctx.stroke();
+    // skirting bawah
+    ctx.fillStyle='#e6d8ba';
+    ctx.beginPath();
+    ctx.moveTo(p.x-TILE_W/2, p.y+TILE_H/2-10);
+    ctx.lineTo(p.x, p.y-10);
+    ctx.lineTo(p.x, p.y);
+    ctx.lineTo(p.x-TILE_W/2, p.y+TILE_H/2);
+    ctx.closePath(); ctx.fill();
   }
   for(let gy=0; gy<ROWS; gy++){
     const p = iso(0,gy);
@@ -79,14 +141,54 @@ function drawWalls(){
     ctx.lineTo(p.x+TILE_W/2, p.y+TILE_H/2-wH);
     ctx.lineTo(p.x+TILE_W/2, p.y+TILE_H/2);
     ctx.lineTo(p.x, p.y);
-    ctx.closePath(); ctx.fillStyle='#191c30'; ctx.fill();
-    ctx.strokeStyle='#23263e'; ctx.stroke();
+    ctx.closePath(); ctx.fillStyle='#ebe0c8'; ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,.05)'; ctx.stroke();
+    ctx.fillStyle='#ddceac';
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y-10);
+    ctx.lineTo(p.x+TILE_W/2, p.y+TILE_H/2-10);
+    ctx.lineTo(p.x+TILE_W/2, p.y+TILE_H/2);
+    ctx.lineTo(p.x, p.y);
+    ctx.closePath(); ctx.fill();
   }
+  // jendela terang di dinding kanan
+  drawWindow(2); drawWindow(5);
+  // MISSION BOARD di dinding kiri
+  drawMissionBoard();
+}
+function drawWindow(gy){
+  const p = iso(0,gy); const wH=82;
+  const topY = p.y+TILE_H/2-wH+16;
+  ctx.save();
+  // bingkai
+  ctx.fillStyle='#cfe4ff';
+  ctx.beginPath();
+  ctx.moveTo(p.x+8, topY);
+  ctx.lineTo(p.x+TILE_W/2-6, topY+ (TILE_H/2-10));
+  ctx.lineTo(p.x+TILE_W/2-6, topY+ (TILE_H/2-10)+34);
+  ctx.lineTo(p.x+8, topY+34);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='#ffffff'; ctx.lineWidth=3; ctx.stroke();
+  ctx.restore();
+}
+function drawMissionBoard(){
+  const p = iso(4,0); const wH=82;
+  const bx=p.x-26, by=p.y-wH+14;
+  ctx.fillStyle='#3a4a36'; roundRect(bx,by,70,40,5); ctx.fill();
+  ctx.fillStyle='#e9f2e4'; ctx.font='bold 9px system-ui'; ctx.textAlign='center';
+  ctx.fillText('MISSION BOARD', bx+35, by+13);
+  ctx.fillStyle='#ffd27a'; ctx.fillRect(bx+8,by+20,22,13);
+  ctx.fillStyle='#8be0a0'; ctx.fillRect(bx+40,by+20,22,13);
 }
 
+// meja soft membulat + monitor + keyboard
 function drawDesk(gx, gy, screenOn){
-  const p = iso(gx,gy); const h=24;
-  const top='#7a5a40', left='#5a4030', right='#664836';
+  const p = iso(gx,gy); const h=26;
+  const top='#caa06e', left='#a77f50', right='#b88e5d';
+  // kaki bayangan halus
+  ctx.fillStyle='rgba(90,60,30,.18)';
+  ctx.beginPath(); ctx.ellipse(p.x, p.y+TILE_H-6, TILE_W*0.42, 10, 0,0,7); ctx.fill();
+  // badan meja
   ctx.beginPath();
   ctx.moveTo(p.x,p.y-h); ctx.lineTo(p.x+TILE_W/2,p.y-h+TILE_H/2);
   ctx.lineTo(p.x,p.y-h+TILE_H); ctx.lineTo(p.x-TILE_W/2,p.y-h+TILE_H/2);
@@ -100,57 +202,60 @@ function drawDesk(gx, gy, screenOn){
   ctx.lineTo(p.x,p.y+TILE_H); ctx.lineTo(p.x+TILE_W/2,p.y+TILE_H/2);
   ctx.closePath(); ctx.fillStyle=right; ctx.fill();
   // keyboard
-  ctx.fillStyle='#3b3f5c'; ctx.fillRect(p.x-16, p.y-h+TILE_H-2, 32, 9);
+  ctx.fillStyle='#efe7d4'; roundRect(p.x-16, p.y-h+TILE_H-3, 32, 10, 3); ctx.fill();
   // monitor
   const mx=p.x-18, my=p.y-h-34;
-  ctx.fillStyle='#15161f'; ctx.fillRect(mx-3,my-3,42,32);
-  ctx.fillStyle = screenOn ? '#8be9fd' : '#2b2f48'; ctx.fillRect(mx,my,36,26);
-  if(screenOn){ ctx.fillStyle='#1b4b55';
+  ctx.fillStyle='#f3ead6'; roundRect(mx-4,my-4,44,33,5); ctx.fill();
+  ctx.fillStyle = screenOn ? '#8fd3e8' : '#9fb0c0'; roundRect(mx,my,36,25,3); ctx.fill();
+  if(screenOn){ ctx.fillStyle='rgba(40,90,110,.5)';
     for(let i=0;i<4;i++) ctx.fillRect(mx+4, my+4+i*5, 12+((Date.now()/300+i)%2)*14, 2); }
-  ctx.fillStyle='#15161f'; ctx.fillRect(p.x-2,my+29,8,7);
+  ctx.fillStyle='#e6d8ba'; ctx.fillRect(p.x-3,my+29,8,7);
 }
 
-function drawChair(gx, gy){
-  const p = iso(gx,gy); const h=18;
-  ctx.fillStyle='#3a3e5e'; ctx.fillRect(p.x-13, p.y-h-20, 26, 22);     // sandaran
-  ctx.fillStyle='#454a6e';
+// kursi soft
+function drawChair(gx, gy, color){
+  const p = iso(gx,gy); const h=20;
+  ctx.fillStyle='rgba(90,60,30,.15)';
+  ctx.beginPath(); ctx.ellipse(p.x, p.y+8, 20, 8, 0,0,7); ctx.fill();
+  ctx.fillStyle=shade(color,-20); roundRect(p.x-13, p.y-h-22, 26, 24, 7); ctx.fill(); // sandaran
+  ctx.fillStyle=color;
   ctx.beginPath();
-  ctx.moveTo(p.x,p.y-h); ctx.lineTo(p.x+17,p.y-h+9);
-  ctx.lineTo(p.x,p.y-h+18); ctx.lineTo(p.x-17,p.y-h+9);
+  ctx.moveTo(p.x,p.y-h); ctx.lineTo(p.x+18,p.y-h+9);
+  ctx.lineTo(p.x,p.y-h+18); ctx.lineTo(p.x-18,p.y-h+9);
   ctx.closePath(); ctx.fill();
-  ctx.fillStyle='#2a2e48'; ctx.fillRect(p.x-2,p.y-h+16,5,13);
+  ctx.fillStyle='#8c8f9e'; ctx.fillRect(p.x-2,p.y-h+16,5,13);
 }
 
 function drawPlant(gx,gy){
   const p=iso(gx,gy);
-  ctx.fillStyle='#8a5a3a'; ctx.fillRect(p.x-8,p.y-7,16,15);
-  ctx.fillStyle='#4caf6a'; ctx.beginPath(); ctx.arc(p.x,p.y-16,12,0,7); ctx.fill();
-  ctx.fillStyle='#5fd081'; ctx.beginPath(); ctx.arc(p.x-5,p.y-20,7,0,7); ctx.fill();
+  ctx.fillStyle='rgba(90,60,30,.18)';
+  ctx.beginPath(); ctx.ellipse(p.x,p.y+6,13,6,0,0,7); ctx.fill();
+  ctx.fillStyle='#c97f4e'; roundRect(p.x-9,p.y-8,18,16,3); ctx.fill();
+  ctx.fillStyle='#4f9e5a'; ctx.beginPath(); ctx.arc(p.x,p.y-18,13,0,7); ctx.fill();
+  ctx.fillStyle='#5fb46a'; ctx.beginPath(); ctx.arc(p.x-6,p.y-22,8,0,7); ctx.fill();
+  ctx.fillStyle='#6cc077'; ctx.beginPath(); ctx.arc(p.x+5,p.y-24,6,0,7); ctx.fill();
 }
 function drawCoffee(gx,gy){
   const p=iso(gx,gy);
-  ctx.fillStyle='#2a2e48'; ctx.fillRect(p.x-10,p.y-30,20,32);
-  ctx.fillStyle='#7aa2f7'; ctx.fillRect(p.x-7,p.y-25,14,9);
-  ctx.fillStyle='#e0af68'; ctx.fillRect(p.x-5,p.y-7,10,6);
-}
-function roundRect(x,y,w,h,r){
-  ctx.beginPath();
-  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
-  ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r);
-  ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+  ctx.fillStyle='rgba(90,60,30,.18)';
+  ctx.beginPath(); ctx.ellipse(p.x,p.y+4,12,6,0,0,7); ctx.fill();
+  ctx.fillStyle='#f3ead6'; roundRect(p.x-11,p.y-32,22,36,5); ctx.fill();
+  ctx.fillStyle='#8fd3e8'; roundRect(p.x-7,p.y-27,14,10,2); ctx.fill();
+  ctx.fillStyle='#c97f4e'; roundRect(p.x-5,p.y-8,10,6,2); ctx.fill();
 }
 
 // ============================================================
-//  KUCING KARTUN (gaya Garfield-ish) — digambar dengan kurva
-//  pattern: 'tabby' belang, 'tux' putih-hitam
+//  KUCING KARTUN (gaya Garfield-ish) — tetap seperti sebelumnya
 // ============================================================
 class Cat{
   constructor(name, opt){
     this.name = name;
-    this.body = opt.body;                 // warna utama
+    this.body = opt.body;
     this.stripe = opt.stripe || shade(opt.body,-40);
     this.belly = opt.belly || '#fff4e0';
     this.pattern = opt.pattern || 'tabby';
+    this.rug = opt.rug || '#f2c14e';
+    this.chairColor = opt.chairColor || '#d98a4a';
     this.desk  = {gx:opt.gx, gy:opt.gy};
     this.chair = {gx:opt.gx, gy:opt.gy+1};
     this.home  = {gx:1, gy:ROWS-1};
@@ -162,7 +267,7 @@ class Cat{
   target(){ return (this.state==='toDesk'||this.state==='work') ? this.chair : this.home; }
   update(dt){
     this.t+=dt; this.anim+=dt*0.01;
-    this.blink -= dt; if(this.blink< -2600) this.blink = 180; // kedip berkala
+    this.blink -= dt; if(this.blink< -2600) this.blink = 180;
     const tg=this.target();
     const dx=tg.gx-this.pos.gx, dy=tg.gy-this.pos.gy, dist=Math.hypot(dx,dy);
     this.faceLeft = dx < -0.001;
@@ -174,156 +279,103 @@ class Cat{
     if(this.state==='work'  && this.t>9000) this.state='toBreak';
     if(this.state==='break' && this.t>4500) this.state='toDesk';
   }
-
-  // gambar belang tabby di badan
   stripes(cx, cy, rw, rh){
     ctx.save();
     ctx.beginPath(); ctx.ellipse(cx,cy,rw,rh,0,0,7); ctx.clip();
     ctx.strokeStyle=this.stripe; ctx.lineWidth=3; ctx.lineCap='round';
-    for(let i=-2;i<=2;i++){
-      ctx.beginPath();
+    for(let i=-2;i<=2;i++){ ctx.beginPath();
       ctx.moveTo(cx-rw, cy+i*9-3);
-      ctx.quadraticCurveTo(cx, cy+i*9+4, cx+rw, cy+i*9-3);
-      ctx.stroke();
-    }
+      ctx.quadraticCurveTo(cx, cy+i*9+4, cx+rw, cy+i*9-3); ctx.stroke(); }
     ctx.restore();
   }
-
   draw(){
     const p = iso(this.pos.gx, this.pos.gy);
     const sitting = this.state==='work';
     const walkBob = this.moving ? Math.abs(Math.sin(this.anim*7))*3 : Math.sin(this.anim*2)*1.5;
     const cx = p.x;
     const baseY = p.y - 4 - (sitting?8:0);
-
-    // bayangan
-    ctx.fillStyle='rgba(0,0,0,.28)';
+    ctx.fillStyle='rgba(60,40,20,.25)';
     ctx.beginPath(); ctx.ellipse(cx, p.y+3, 20, 7, 0, 0, 7); ctx.fill();
-
     const S = this.faceLeft ? -1 : 1;
-    ctx.save();
-    ctx.translate(cx, baseY);
-    ctx.scale(S,1);
-
-    if(sitting) this.drawSitting();
-    else this.drawStanding(walkBob);
-
+    ctx.save(); ctx.translate(cx, baseY); ctx.scale(S,1);
+    if(sitting) this.drawSitting(); else this.drawStanding(walkBob);
     ctx.restore();
-
-    // nama + status
     const topY = baseY - (sitting?44:58);
-    ctx.fillStyle='#c0caf5'; ctx.font='11px system-ui'; ctx.textAlign='center';
+    ctx.fillStyle='#2b2f45'; ctx.font='11px system-ui'; ctx.textAlign='center';
     ctx.fillText(this.name, cx, topY-4);
     const label = sitting?'⌨️ kerja':this.state==='break'?'☕ istirahat':'🚶 jalan';
-    const w = ctx.measureText(label).width+14;
-    ctx.fillStyle='rgba(122,162,247,.16)';
-    roundRect(cx-w/2, topY-24, w, 17, 8); ctx.fill();
-    ctx.fillStyle='#aab3dd'; ctx.fillText(label, cx, topY-12);
+    const w = ctx.measureText(label).width+16;
+    ctx.fillStyle='rgba(255,252,245,.92)';
+    roundRect(cx-w/2, topY-24, w, 18, 9); ctx.fill();
+    ctx.fillStyle='#5a4a2a'; ctx.fillText(label, cx, topY-11);
   }
-
-  // ---- pose berdiri / jalan (menghadap samping-depan) ----
   drawStanding(bob){
     const legSwing = this.moving ? Math.sin(this.anim*7)*5 : 0;
-    // ekor
     ctx.strokeStyle=this.body; ctx.lineWidth=7; ctx.lineCap='round';
     const sway=Math.sin(this.anim*3)*8;
-    ctx.beginPath(); ctx.moveTo(14,-14);
-    ctx.quadraticCurveTo(30,-18+sway, 26,-36+sway); ctx.stroke();
-    // kaki belakang & depan
+    ctx.beginPath(); ctx.moveTo(14,-14); ctx.quadraticCurveTo(30,-18+sway, 26,-36+sway); ctx.stroke();
     ctx.fillStyle=this.body;
-    ctx.fillRect(-9, -10-bob+0, 7, 12+legSwing);
-    ctx.fillRect( 3, -10-bob+0, 7, 12-legSwing);
-    // badan gemuk
+    ctx.fillRect(-9, -10-bob, 7, 12+legSwing);
+    ctx.fillRect( 3, -10-bob, 7, 12-legSwing);
     const by=-26-bob;
     ctx.fillStyle=this.body;
     ctx.beginPath(); ctx.ellipse(0, by, 17, 19, 0,0,7); ctx.fill();
     if(this.pattern==='tabby') this.stripes(0,by,17,19);
     if(this.pattern==='tux'){ ctx.fillStyle=this.belly;
       ctx.beginPath(); ctx.ellipse(-2, by+2, 9, 15, 0,0,7); ctx.fill(); }
-    // perut terang
     if(this.pattern==='tabby'){ ctx.fillStyle=this.belly;
       ctx.beginPath(); ctx.ellipse(-1, by+5, 8, 11, 0,0,7); ctx.fill(); }
-    // kepala
     this.drawHead(0, by-24, false, bob);
   }
-
-  // ---- pose duduk di kursi, menghadap monitor (punggung 3/4) ----
   drawSitting(){
-    const type = Math.sin(this.anim*9)>0 ? 0 : 2; // getar ngetik
-    // ekor menjuntai
+    const type = Math.sin(this.anim*9)>0 ? 0 : 2;
     ctx.strokeStyle=this.body; ctx.lineWidth=7; ctx.lineCap='round';
-    ctx.beginPath(); ctx.moveTo(14,-6);
-    ctx.quadraticCurveTo(26,-2, 22,10); ctx.stroke();
-    // badan (punggung lebih lebar, membelakangi kita)
+    ctx.beginPath(); ctx.moveTo(14,-6); ctx.quadraticCurveTo(26,-2, 22,10); ctx.stroke();
     const by=-24;
     ctx.fillStyle=shade(this.body,-10);
     ctx.beginPath(); ctx.ellipse(0, by, 19, 21, 0,0,7); ctx.fill();
     if(this.pattern==='tabby') this.stripes(0,by,19,21);
     if(this.pattern==='tux'){ ctx.fillStyle=shade(this.belly,-20);
       ctx.beginPath(); ctx.ellipse(0, by+3, 7, 13, 0,0,7); ctx.fill(); }
-    // lengan mengetik (dua tangan ke depan-bawah, bergerak)
     ctx.fillStyle=this.body;
     ctx.fillRect(-14, by+6-type, 7, 14);
     ctx.fillRect(  7, by+6-(2-type), 7, 14);
-    // kepala (dari belakang: tampak telinga + sedikit pipi)
     this.drawHead(0, by-22, true, 0);
   }
-
-  // kepala kartun. back=true → tampak dari belakang (bekerja)
   drawHead(x, y, back, bob){
     ctx.save(); ctx.translate(x,y);
-    // telinga
     ctx.fillStyle=this.body;
     ctx.beginPath(); ctx.moveTo(-15,-4); ctx.lineTo(-20,-20); ctx.lineTo(-5,-10); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo( 15,-4); ctx.lineTo( 20,-20); ctx.lineTo( 5,-10); ctx.closePath(); ctx.fill();
     ctx.fillStyle='#ff9eb5';
     ctx.beginPath(); ctx.moveTo(-14,-6); ctx.lineTo(-17,-16); ctx.lineTo(-8,-10); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo( 14,-6); ctx.lineTo( 17,-16); ctx.lineTo( 8,-10); ctx.closePath(); ctx.fill();
-    // kepala bulat
     ctx.fillStyle=this.body;
     ctx.beginPath(); ctx.ellipse(0,0,18,15,0,0,7); ctx.fill();
-
-    if(back){
-      // dari belakang: sedikit belang, tanpa wajah
-      if(this.pattern==='tabby') this.stripes(0,0,18,15);
-      ctx.restore(); return;
-    }
-
-    // wajah depan (gaya Garfield: mata besar, kelopak berat)
-    // pipi putih
+    if(back){ if(this.pattern==='tabby') this.stripes(0,0,18,15); ctx.restore(); return; }
     ctx.fillStyle=this.belly;
-    ctx.beginPath(); ctx.ellipse(-6,6,8,7,0,0,7);
-    ctx.ellipse(6,6,8,7,0,0,7); ctx.fill();
-    // mata besar
+    ctx.beginPath(); ctx.ellipse(-6,6,8,7,0,0,7); ctx.ellipse(6,6,8,7,0,0,7); ctx.fill();
     const blink = this.blink>0;
     ctx.fillStyle='#fff';
     if(!blink){
-      ctx.beginPath(); ctx.ellipse(-6,-2,6,7,0,0,7);
-      ctx.ellipse(6,-2,6,7,0,0,7); ctx.fill();
-      // iris
+      ctx.beginPath(); ctx.ellipse(-6,-2,6,7,0,0,7); ctx.ellipse(6,-2,6,7,0,0,7); ctx.fill();
       ctx.fillStyle='#3a6b1f';
-      ctx.beginPath(); ctx.ellipse(-5,0,2.4,3.4,0,0,7);
-      ctx.ellipse(7,0,2.4,3.4,0,0,7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-5,0,2.4,3.4,0,0,7); ctx.ellipse(7,0,2.4,3.4,0,0,7); ctx.fill();
       ctx.fillStyle='#111';
-      ctx.beginPath(); ctx.ellipse(-5,0,1.1,2.2,0,0,7);
-      ctx.ellipse(7,0,1.1,2.2,0,0,7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-5,0,1.1,2.2,0,0,7); ctx.ellipse(7,0,1.1,2.2,0,0,7); ctx.fill();
     } else {
       ctx.strokeStyle='#2a2320'; ctx.lineWidth=2;
       ctx.beginPath(); ctx.moveTo(-10,-2); ctx.lineTo(-2,-2);
       ctx.moveTo(2,-2); ctx.lineTo(10,-2); ctx.stroke();
     }
-    // kelopak berat khas malas
     ctx.fillStyle=shade(this.body,-12);
     ctx.beginPath(); ctx.ellipse(-6,-6,6.5,3.5,0,0,Math.PI); ctx.fill();
     ctx.beginPath(); ctx.ellipse(6,-6,6.5,3.5,0,0,Math.PI); ctx.fill();
-    // hidung
     ctx.fillStyle='#d98ea0';
     ctx.beginPath(); ctx.moveTo(0,4); ctx.lineTo(-3,7); ctx.lineTo(3,7); ctx.closePath(); ctx.fill();
-    // mulut
     ctx.strokeStyle='#2a2320'; ctx.lineWidth=1.5;
     ctx.beginPath(); ctx.moveTo(0,7); ctx.quadraticCurveTo(-4,11,-7,9);
     ctx.moveTo(0,7); ctx.quadraticCurveTo(4,11,7,9); ctx.stroke();
-    // kumis
     ctx.beginPath();
     ctx.moveTo(-8,5); ctx.lineTo(-18,3); ctx.moveTo(-8,7); ctx.lineTo(-18,8);
     ctx.moveTo(8,5); ctx.lineTo(18,3);  ctx.moveTo(8,7); ctx.lineTo(18,8);
@@ -336,9 +388,9 @@ class Cat{
 //  SETUP & LOOP
 // ============================================================
 const cats = [
-  new Cat('Scripty', {body:'#f5a142', stripe:'#d17c1e', belly:'#fff1d6', pattern:'tabby', gx:2, gy:2}),
-  new Cat('Edi',     {body:'#9aa0ab', stripe:'#6e727c', belly:'#eef0f4', pattern:'tabby', gx:4, gy:2}),
-  new Cat('Posty',   {body:'#2b2b33', stripe:'#2b2b33', belly:'#ffffff', pattern:'tux',   gx:6, gy:2}),
+  new Cat('Scripty', {body:'#f5a142', stripe:'#d17c1e', belly:'#fff1d6', pattern:'tabby', rug:'#f2c14e', chairColor:'#e0863f', gx:2, gy:2}),
+  new Cat('Edi',     {body:'#9aa0ab', stripe:'#6e727c', belly:'#eef0f4', pattern:'tabby', rug:'#8fd3e8', chairColor:'#5aa9c2', gx:4, gy:2}),
+  new Cat('Posty',   {body:'#2b2b33', stripe:'#2b2b33', belly:'#ffffff', pattern:'tux',   rug:'#f08a8a', chairColor:'#d96a6a', gx:6, gy:2}),
 ];
 const desks  = cats.map(c=>c.desk);
 const chairs = cats.map(c=>c.chair);
@@ -351,12 +403,15 @@ const props = [
 let last = performance.now();
 function loop(now){
   const dt = now-last; last=now;
-  ctx.clearRect(0,0,W,H);
-  drawWalls(); drawFloor();
+  drawBackground();
+  // karpet (di atas lantai, di bawah meja)
+  drawFloor();
+  cats.forEach(c=>drawRug(c.desk.gx, c.desk.gy, c.rug));
+  drawWalls();
 
   const d=[];
   desks.forEach((dk,i)=>d.push({depth:dk.gx+dk.gy, z:0, fn:()=>drawDesk(dk.gx,dk.gy, cats[i].state==='work')}));
-  chairs.forEach(c=>d.push({depth:c.gx+c.gy, z:-0.5, fn:()=>drawChair(c.gx,c.gy)}));
+  chairs.forEach((c,i)=>d.push({depth:c.gx+c.gy, z:-0.5, fn:()=>drawChair(c.gx,c.gy, cats[i].chairColor)}));
   props.forEach(pr=>d.push({depth:pr.gx+pr.gy, z:0, fn:()=> pr.kind==='plant'?drawPlant(pr.gx,pr.gy):drawCoffee(pr.gx,pr.gy)}));
   cats.forEach(c=>{ c.update(dt); d.push({depth:c.pos.gx+c.pos.gy, z:1, fn:()=>c.draw()}); });
 

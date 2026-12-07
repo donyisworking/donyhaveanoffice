@@ -45,7 +45,7 @@ const FOLD = { I: '1', L: '1', O: '0', U: 'V' };
  * letters the alphabet drops, so that string is not a keycard at all and the fold
  * would quietly send it to `DEM0-0000` — a different, empty office.
  */
-export const DEMO_KEYCARD = 'TEST-0000';
+export const DEMO_KEYCARD = 'D0NY-4869';
 
 /**
  * Fold one keycard-ish string into its canonical form, or null if it is not one.

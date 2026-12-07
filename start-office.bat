@@ -12,7 +12,7 @@ echo (Jangan tutup jendela hitam ini selama Anda memakai office)
 echo.
 
 REM Buka browser ke office setelah jeda singkat supaya server sempat siap.
-start "" cmd /c "timeout /t 3 >nul & start http://localhost:8080/office/TEST-0000"
+start "" cmd /c "timeout /t 3 >nul & start http://localhost:8080/office/D0NY-4869"
 
 REM Jalankan server di jendela ini (menahan proses tetap hidup).
 REM Port 8080 dipaksa supaya alamat di atas selalu cocok.

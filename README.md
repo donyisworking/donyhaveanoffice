@@ -16,7 +16,7 @@ Sebuah jendela hitam akan terbuka (itu servernya — jangan ditutup selama dipak
 lalu browser otomatis membuka office di:
 
 ```
-http://localhost:8080/office/TEST-0000
+http://localhost:8080/office/D0NY-4869
 ```
 
 Untuk mematikan, tutup jendela hitam itu.
@@ -31,7 +31,7 @@ Untuk mematikan, tutup jendela hitam itu.
 node server.cjs 8080
 ```
 
-Lalu buka `http://localhost:8080/office/TEST-0000`.
+Lalu buka `http://localhost:8080/office/D0NY-4869`.
 
 ## Status & rencana
 
